@@ -1,4 +1,4 @@
-# BG Boost 배포 스크립트
+﻿# BG Boost 배포 스크립트
 # 1) src\BGBoost\BGBoost.csproj 의 <Version> 을 올린다 (예: 1.2.0 → 1.2.1)
 # 2) 이 스크립트를 실행한다:  powershell -ExecutionPolicy Bypass -File .\release.ps1 -Notes "바뀐 점"
 # 친구들 PC의 BG Boost가 몇 시간 안에 (또는 다음 실행 때) 알아서 새 버전으로 바뀐다.
@@ -13,13 +13,16 @@ $env:DOTNET_NOLOGO = '1'
 $root = $PSScriptRoot
 $proj = Join-Path $root 'src\BGBoost\BGBoost.csproj'
 $dist = Join-Path $root 'release'
-$version = ([xml](Get-Content $proj -Raw)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+$version = ([xml](Get-Content $proj -Raw -Encoding UTF8)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
 if (-not $version) { throw "csproj 에서 Version 을 찾지 못했습니다" }
 $tag = "v$version"
 
 # 같은 버전을 두 번 올리지 않게 확인
-gh release view $tag --repo $Repo *> $null
-if ($LASTEXITCODE -eq 0) { throw "$tag 은(는) 이미 배포되어 있습니다. csproj 의 Version 을 올려 주세요." }
+$ErrorActionPreference = 'Continue'
+$null = gh release view $tag --repo $Repo 2>&1
+$exists = $LASTEXITCODE -eq 0
+$ErrorActionPreference = 'Stop'
+if ($exists) { throw "$tag 은(는) 이미 배포되어 있습니다. csproj 의 Version 을 올려 주세요." }
 
 Write-Host "== $tag 빌드 중..."
 dotnet publish $proj -c Release -r win-x64 --self-contained true `
