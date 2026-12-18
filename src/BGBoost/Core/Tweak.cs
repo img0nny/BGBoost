@@ -104,6 +104,8 @@ public sealed class TweakContext
     public TweakContext(AppState state) { State = state; }
     public AppState State { get; }
     public bool PubgRunning { get; init; }
+    /// <summary>시작할 때 상태만 확인하는 중 (이미 맞춰진 항목은 건드리지 않는다).</summary>
+    public bool Verify { get; init; }
 
     public Dictionary<string, string>? GetBackup(string id) =>
         State.Backups.TryGetValue(id, out var b) ? b : null;

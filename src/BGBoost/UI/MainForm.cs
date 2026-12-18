@@ -365,8 +365,9 @@ internal sealed partial class MainForm : Form
         _autoStart.Checked = autoOn;
         _syncingChecks = false;
 
-        // 실행하면 사용자가 누를 것 없이 최적화. 이미 켜져 있으면 Windows 업데이트 등으로 풀린 항목만 다시 맞춘다.
-        await RunAsync(true, quiet: true);
+        // 이미 맞춰진 항목은 건드리지 않고, Windows 업데이트 등으로 풀린 항목만 다시 맞춘다.
+        // 최적화를 켜 둔 상태면 확인만 하고, 꺼 두었으면 그대로 둔다 (처음 실행할 때만 자동으로 켠다)
+        if (_state.Enabled || _state.LastChanged == null) await RunAsync(true, quiet: true);
 
         _updateTimer.Start(); // 15초 뒤 첫 업데이트 확인, 이후 6시간마다
         await LoadHardwareChecksAsync();
@@ -466,22 +467,22 @@ internal sealed partial class MainForm : Form
         if (_busy) return;
         int rebootBefore = _state.RebootItems.Count;
         SetBusy(true);
-        _boostPill.Text = turnOn ? "적용 중..." : "되돌리는 중...";
+        _boostPill.Text = quiet ? "상태 확인 중..." : turnOn ? "적용 중..." : "되돌리는 중...";
         _boostPill.Tint = Theme.Accent;
 
         var progress = new Progress<(int Done, int Total, string Name)>(p =>
         {
             float v = p.Total == 0 ? 1 : (float)p.Done / p.Total;
-            if (p.Name.Length > 0) _progress.Set((turnOn ? "적용 중 · " : "되돌리는 중 · ") + p.Name, $"{v * 100:0}%", v);
+            if (p.Name.Length > 0) _progress.Set((quiet ? "상태 확인 · " : turnOn ? "적용 중 · " : "되돌리는 중 · ") + p.Name, $"{v * 100:0}%", v);
         });
 
         try
         {
-            await Task.Run(() => turnOn ? Engine.ApplyAll(_state, progress) : Engine.RestoreAll(_state, progress));
+            await Task.Run(() => turnOn ? Engine.ApplyAll(_state, progress, verify: quiet) : Engine.RestoreAll(_state, progress));
             int applied = _state.LastResults.Count(r => r.Status == TweakStatus.Applied);
             if (turnOn && (!quiet || applied > 0)) { _state.OptimizeCount++; Store.Save(_state); }
             if (quiet && !Visible && applied > 0)
-                _tray.ShowBalloonTip(4000, "BG Boost 최적화 적용", $"{applied}개 항목을 다시 맞췄습니다. 게임할 준비 완료", ToolTipIcon.None);
+                _tray.ShowBalloonTip(4000, "BG Boost 최적화 적용", $"풀려 있던 {applied}개 항목을 다시 맞췄습니다", ToolTipIcon.None);
         }
         catch (Exception ex)
         {

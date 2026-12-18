@@ -246,6 +246,8 @@ public sealed class DnsFlushTweak : Tweak
 
     protected override TweakResult ApplyCore(TweakContext ctx)
     {
+        // 부팅하면 DNS 캐시는 비어 있으므로 시작 시 확인 때는 다시 실행하지 않는다
+        if (ctx.Verify) return Result(TweakStatus.AlreadyOk, "부팅 시 비워짐");
         var (code, o) = Exec.Run("ipconfig.exe", "/flushdns");
         return code == 0 ? Result(TweakStatus.Applied, "캐시 비움") : Result(TweakStatus.Failed, o.Trim());
     }

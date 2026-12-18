@@ -216,9 +216,10 @@ public static class Engine
         if (i >= 0 && state.LastResults[i].Status == TweakStatus.Pending) state.LastResults[i] = state.LastResults[i] with { Status = status, Detail = detail };
     }
 
-    public static List<TweakResult> ApplyAll(AppState state, IProgress<(int Done, int Total, string Name)>? progress = null)
+    /// <param name="verify">시작할 때 확인만: 이미 맞춰진 항목은 그대로 두고, 풀린 항목만 다시 적용한다.</param>
+    public static List<TweakResult> ApplyAll(AppState state, IProgress<(int Done, int Total, string Name)>? progress = null, bool verify = false)
     {
-        var ctx = new TweakContext(state) { PubgRunning = Pubg.IsRunning() };
+        var ctx = new TweakContext(state) { PubgRunning = Pubg.IsRunning(), Verify = verify };
         var results = new List<TweakResult>();
         for (int i = 0; i < All.Count; i++)
         {
@@ -232,7 +233,8 @@ public static class Engine
             Store.Log($"[{(on ? "적용" : "선택 해제")}] {r.Name}: {r.Status} {r.Detail}");
         }
         state.Enabled = true;
-        state.LastChanged = DateTime.Now;
+        // 확인만 했고 다시 맞춘 항목이 없으면 '마지막 최적화' 시각은 그대로 둔다
+        if (!verify || state.LastChanged == null || results.Any(r => r.Status == TweakStatus.Applied)) state.LastChanged = DateTime.Now;
         state.LastResults = results;
         Store.Save(state);
         progress?.Report((All.Count, All.Count, ""));
