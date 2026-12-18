@@ -26,7 +26,7 @@ public static class Scanner
         new("hardware", "하드웨어 · BIOS 점검", "", "주사율 · 메모리 속도/듀얼 채널 · 인터넷 · 설치 드라이브", 8),
     };
 
-    public sealed record Progress(double Percent, string Step);
+    public sealed record Progress(double Percent, string Step, string? Current = null);
 
     public static async Task<List<CheckResult>> RunAsync(IReadOnlyCollection<string> ids, bool autoFix, IProgress<Progress> progress, CancellationToken ct)
     {
@@ -37,7 +37,7 @@ public static class Scanner
         {
             ct.ThrowIfCancellationRequested();
             double start = done;
-            void Report(double frac, string step) => progress.Report(new Progress((start + it.Weight * Math.Clamp(frac, 0, 1)) / total * 100, step));
+            void Report(double frac, string step) => progress.Report(new Progress((start + it.Weight * Math.Clamp(frac, 0, 1)) / total * 100, step, frac >= 1 ? "__done:" + it.Id : it.Id));
             Report(0, it.Name + "...");
             try
             {

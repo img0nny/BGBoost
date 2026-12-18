@@ -162,6 +162,13 @@ internal sealed partial class MainForm : Form
 
     /// <summary>스냅샷 확인용: 최적화 목록을 아래로 내린다.</summary>
     public void ScrollTweaks(int y) { _tweaks.AutoScrollPosition = new Point(0, y); _tweaks.Invalidate(); }
+    /// <summary>스냅샷 확인용: 검사 진행 덮개를 예시 값으로 띄운다.</summary>
+    public void DemoScanOverlay()
+    {
+        var d = new ProgressDialog("시스템 검사 중...", Checks.Scanner.Items.Select(i => (i.Id, i.Name)));
+        d.Show(this);
+        d.Report(5, "", "sfc"); d.Report(52, "", "__done:sfc"); d.Report(55, "", "dism"); d.Report(56, "", "__done:dism"); d.Report(58, "chkdsk /scan 실행 중... 23%", "chkdsk");
+    }
 
     /// <summary>스냅샷·외부 호출용.</summary>
     public Task SelectPageAsync(int idx)

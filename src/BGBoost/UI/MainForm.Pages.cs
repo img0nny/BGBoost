@@ -493,10 +493,9 @@ internal sealed partial class MainForm
         _scanning = true;
         _btnScan.Enabled = false;
         _scanItems.Busy = true;
-        using var dlg = new ProgressDialog("시스템 검사 중...") { TopMost = TopMost };
+        using var dlg = new ProgressDialog("시스템 검사 중...", Scanner.Items.Where(i => ids.Contains(i.Id)).Select(i => (i.Id, i.Name)));
         dlg.Show(this);
-        Enabled = false;
-        var prog = new Progress<Scanner.Progress>(pr => dlg.Report(pr.Percent, pr.Step));
+        var prog = new Progress<Scanner.Progress>(pr => dlg.Report(pr.Percent, pr.Step, pr.Current));
         try
         {
             var res = await Scanner.RunAsync(ids, _autoFix.Checked, prog, dlg.Cts.Token);
@@ -514,7 +513,6 @@ internal sealed partial class MainForm
         }
         finally
         {
-            Enabled = true;
             dlg.Close();
             _scanning = false;
             _btnScan.Enabled = true;

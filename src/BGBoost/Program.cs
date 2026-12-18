@@ -131,6 +131,8 @@ internal static class Program
         return 0;
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+
     static int Snapshot(AppState state, string png, int tab)
     {
         using var f = new MainForm(state, preview: true) { StartPosition = FormStartPosition.Manual, Location = new Point(-4000, -4000), ShowInTaskbar = false };
@@ -139,8 +141,19 @@ internal static class Program
         _ = f.SelectPageAsync(tab);
         if (Environment.GetEnvironmentVariable("BGBOOST_SCROLL") is { } sc) f.ScrollTweaks(int.Parse(sc));
         while (DateTime.Now < until) { Application.DoEvents(); Thread.Sleep(30); }
+        if (Environment.GetEnvironmentVariable("BGBOOST_OVERLAY") != null)
+        {
+            f.DemoScanOverlay();
+            for (int i = 0; i < 40; i++) { Application.DoEvents(); Thread.Sleep(30); }
+        }
         using var bmp = new Bitmap(f.Width, f.Height);
-        f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
+        using (var gr = Graphics.FromImage(bmp))
+        {
+            var hdc = gr.GetHdc();
+            bool ok = PrintWindow(f.Handle, hdc, 2);
+            gr.ReleaseHdc(hdc);
+            if (!ok) f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
+        }
         bmp.Save(png, System.Drawing.Imaging.ImageFormat.Png);
         return 0;
     }

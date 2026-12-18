@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using BGBoost.Core;
 
 namespace BGBoost.Tweaks;
@@ -45,6 +45,12 @@ public sealed class NicTweak : Tweak
           [pscustomobject]@{ K = [string]$_.RegistryKeyword; V = [string]@($_.RegistryValue)[0]; Valid = @($_.ValidRegistryValues | ForEach-Object { [string]$_ }) } })
         $pm = ''
         try { $pm = [string](Get-NetAdapterPowerManagement -Name $a.Name -ErrorAction Stop).AllowComputerToTurnOffDevice } catch { }
+        # 장치 관리자 '전원 관리' 체크를 레지스트리로 끈 경우 (PnPCapabilities 0x10)
+        try {
+          $drv = (Get-PnpDeviceProperty -InstanceId $a.PnPDeviceID -KeyName 'DEVPKEY_Device_Driver' -ErrorAction Stop).Data
+          $cap = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\Class\$drv" -Name PnPCapabilities -ErrorAction Stop).PnPCapabilities
+          if ($cap -band 0x10) { $pm = 'Disabled' }
+        } catch { }
         [pscustomobject]@{ Name = [string]$a.Name; Desc = [string]$a.InterfaceDescription; Props = $props; Pm = $pm } | ConvertTo-Json -Depth 4 -Compress
         """;
 
@@ -77,7 +83,18 @@ public sealed class NicTweak : Tweak
         foreach (var (k, v) in values)
             sb.AppendLine($"try {{ Set-NetAdapterAdvancedProperty -Name {Ps.Q(adapter)} -RegistryKeyword {Ps.Q(k)} -RegistryValue {Ps.Q(v)} -NoRestart -ErrorAction Stop }} catch {{ $fails += {Ps.Q(k)} }}");
         if (pm != null)
-            sb.AppendLine($"try {{ Set-NetAdapterPowerManagement -Name {Ps.Q(adapter)} -AllowComputerToTurnOffDevice {pm} -NoRestart -ErrorAction Stop }} catch {{ $fails += 'PM' }}");
+        {
+            // 일부 드라이버(Realtek 등)는 Set-NetAdapterPowerManagement를 거부한다 → 장치 관리자와 같은 레지스트리 값으로 대신 설정
+            string reg = pm == "Disabled"
+                ? "Set-ItemProperty -Path $k -Name PnPCapabilities -Value 24 -Type DWord -ErrorAction Stop"
+                : "if ((Get-ItemProperty $k -Name PnPCapabilities -ErrorAction SilentlyContinue).PnPCapabilities -eq 24) { Remove-ItemProperty -Path $k -Name PnPCapabilities -ErrorAction Stop }";
+            sb.AppendLine($"try {{ Set-NetAdapterPowerManagement -Name {Ps.Q(adapter)} -AllowComputerToTurnOffDevice {pm} -NoRestart -ErrorAction Stop }} catch {{ try {{");
+            sb.AppendLine($"  $pnp = (Get-NetAdapter -Name {Ps.Q(adapter)} -ErrorAction Stop).PnPDeviceID");
+            sb.AppendLine("  $drv = (Get-PnpDeviceProperty -InstanceId $pnp -KeyName 'DEVPKEY_Device_Driver' -ErrorAction Stop).Data");
+            sb.AppendLine("  $k = \"HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\$drv\"");
+            sb.AppendLine("  " + reg);
+            sb.AppendLine("} catch { $fails += 'PM' } }");
+        }
         sb.AppendLine("$fails -join ','");
         var r = Ps.Run(sb.ToString(), 120000);
         return r.Output.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
@@ -134,6 +151,12 @@ public sealed class NicTweak : Tweak
         ctx.Save();
 
         int done = changes.Count + (pmChange ? 1 : 0) - fails.Count;
+        if (done <= 0 && changes.Count == 0)
+        {
+            // 절전 기능은 이미 꺼져 있고, 드라이버가 '전원 차단' 설정만 지원하지 않는 경우는 실패가 아니다
+            if (b.Keys.All(k => k is "adapter" or "desc")) ctx.RemoveBackup(Id);
+            return Result(TweakStatus.AlreadyOk, $"{a.Name}: 절전 기능 꺼짐 (전원 차단 설정은 드라이버 미지원)");
+        }
         if (done <= 0) return Result(TweakStatus.Failed, "드라이버가 변경을 거부함");
 
         string labels = string.Join(", ", Targets.Where(t => changes.Any(c => c.K.Equals(t.Keyword, StringComparison.OrdinalIgnoreCase)) && !fails.Contains(t.Keyword)).Select(t => t.Label));
