@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>BGBoost</AssemblyName>
+    <RootNamespace>BGBoost</RootNamespace>
+    <Product>BG Boost</Product>
+    <Description>배틀그라운드 원클릭 최적화</Description>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>ko</SatelliteResourceLanguages>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Version>1.3.0</Version>
+    <!-- 디자이너를 쓰지 않으므로 속성 직렬화 경고는 끈다 -->
+    <NoWarn>$(NoWarn);WFO1000</NoWarn>
+    <!-- 자동 업데이트 확인 주소 (GitHub 릴리스의 latest.json) -->
+    <UpdateUrl Condition="'$(UpdateUrl)' == ''">https://github.com/img0nny/BGBoost/releases/latest/download/latest.json</UpdateUrl>
+    <!-- 개발용 확인 빌드(-p:NoElevate=true)에서는 관리자 권한 요청을 넣지 않는다 -->
+    <ApplicationManifest Condition="'$(NoElevate)' != 'true'">app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="UpdateUrl" Value="$(UpdateUrl)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\*.ico" LogicalName="BGBoost.Assets.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>
